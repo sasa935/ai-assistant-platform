@@ -1,0 +1,67 @@
+# ${PlatformName} · 项目工作记忆
+
+> 这是给 Claude Code 看的项目说明，你在这个仓库里工作时自动读这份。
+> 业务介绍 / 安装步骤在 `README.md`，这里只写「在这个项目里写代码该怎么干」的硬约束。
+
+## 是什么
+
+${PlatformName} 是一个 **AI 岗位助理平台**：一个门户首页 + 一组互相解耦、可独立开发的助理。
+架构 / 视觉 / Agent 模式按 `.claude/skills/ai-assistant-platform/` 蓝图（没有就去别的平台复制一份）。
+
+当前助理：${AssistantList}
+
+## 硬约束（触线就拒绝写代码）
+
+- ❌ 裸调 LLM SDK（必走 `app.core.llm.build_model()`，OpenAI 兼容，默认 DeepSeek）
+- ❌ 把 LLM key / 任何密钥写进代码或仓库（只走环境变量；`.env` 进 `.gitignore`）
+- ❌ 把 prompt 写死在代码里（必走 `.claude/skills/<x>/SKILL.md`）
+- ❌ 让一个助理 import 另一个助理的包（只许走 `app.core`，解耦守卫测着）
+- ❌ 不注入用户工作记忆的 agent 调用
+- ❌ 把品牌色/人设名写死成「不许改」（它们是参数）
+- ❌ 把业务功能或测评埋在代码里不上界面
+
+## 本平台的助理（每个一段）
+
+### ${assistant-id}
+| | |
+|---|---|
+| 主对象 | `${PrimaryObject}` |
+| 分级 | ${Tiers} |
+| 聚合维度 | `${AggregateDim}` |
+| 原文件查看 | ${HasOriginalFile} |
+| 3 个动作 | ${Action1} / ${Action2} / ${Action3} |
+| skills | `${skill1}`(专属) / `${skill2}`(通用) … |
+
+代码在 `app/assistants/${assistant-id}/`，前端在 `frontend/src/pages/${assistant-id}/`，skill 在 `.claude/skills/${assistant-id}-*/`。
+
+## 开发约定（常忘的）
+
+- **加字段**：同步 `backend` schema + `frontend/src/lib/types.ts`，前端 tsc 会立刻报缺字段
+- **加表**：用幂等迁移（`_ensure_column` 风格），不要上 alembic（SQLite 用力过猛）
+- **改 agent system prompt**：改对应 SKILL.md，不碰 `agents/*.py` 的 `BASE_PROMPT`
+- **加助理**：在 `app/assistants/` 放一个新包（带 manifest），registry 自动发现，门户零改动
+- **加 console 页**：放 `frontend/src/pages/${id}/console/`，sidebar 在 `ConsoleSidebar.tsx`
+- **加业务侧页**：放 `frontend/src/pages/${id}/`，sidebar 在 `Sidebar.tsx`
+
+## 验证（每次提交前）
+
+- `cd backend && uv run python -m app.main` 起服务不报错
+- `cd frontend && npm run build` 通过（含 tsc）
+- 起服务后门户首页能看到助理、能点进去
+- 进某助理：业务侧首页 hero 单行不换行、4 KPI 对齐；Console 七项 nav 齐全；评测套件能跑
+- `pytest tests/test_assistant_boundaries.py` 通过（助理零跨包 import）
+
+## 上下文
+
+- `docs/requirements.yml` —— 起项目时走完的需求访谈
+- `docs/ARCHITECTURE.md` —— 跨模块设计决策（ADR 风格）
+
+## 接到新需求先问
+
+PM 提的新需求 ≠ 直接写代码。先：
+1. 已有 skill 能不能覆盖？（看 Console「技能维护」）
+2. 只需在 skill 的 prompt / rules 加一条 override？
+3. 是「这个用户的口径」而非「全团队规则」？→ 引导用户用「纠正」记录
+4. 实在是新能力 → 才写 backend + frontend
+
+写代码前先回答：「这个需求加在哪个助理、哪个 skill 里？」答不上来就先定位再说。
